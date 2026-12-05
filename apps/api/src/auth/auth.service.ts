@@ -62,6 +62,11 @@ export class AuthService {
     try {
       await this.sms.send(phone, `DeshTori কোড: ${code}। ${OTP_TTL_MIN} মিনিট কাজ করবে। কাউকে বলবেন না।`);
     } catch (e) {
+      // Staff break-glass: if the live gateway fails, STAFF_OTP_TO_LOG still lets staff read the code from the server log.
+      if (purpose === 'STAFF_2FA' && process.env.STAFF_OTP_TO_LOG === 'true') {
+        this.log.warn(`Staff login code for ${phone}: ${code} (SMS failed: ${(e as Error).message}; STAFF_OTP_TO_LOG fallback)`);
+        return { sent: true, ttlMinutes: OTP_TTL_MIN };
+      }
       // gateway down / no balance: let the customer retry right away, tell them plainly
       await this.cache.del(`otp:cool:${phone}`);
       this.log.error(`OTP SMS to ${phone} failed: ${(e as Error).message}`);
